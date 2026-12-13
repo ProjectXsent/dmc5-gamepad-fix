@@ -8,9 +8,9 @@ Put the SDL3 source in `ThirdParty/SDL3`, then:
     cmake --build build --config Release
 
 ## Install
-Copy `build/Release/xinput1_3.dll` and `dmc5_sdl.ini` next to `DevilMayCry5.exe`.
-In Steam, set this game's controller setting to "Disable Steam Input".
-`gamecontrollerdb.txt` in the same folder is loaded if present.
+- Copy `build/Release/xinput1_3.dll` and `dmc5_sdl.ini` next to `DevilMayCry5.exe`.
+- In Steam, set this game's controller setting to "Disable Steam Input".
+- `gamecontrollerdb.txt` in the same folder is loaded if present.
 
 ## Uninstall
 Delete `xinput1_3.dll`, `dmc5_sdl.ini` and `dmc5_sdl.log`.
