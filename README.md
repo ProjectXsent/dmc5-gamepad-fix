@@ -19,4 +19,4 @@ Delete `xinput1_3.dll`, `dmc5_sdl.ini` and `dmc5_sdl.log`.
 DMC5 only polls XInput after it finds an XInput device: for each DirectInput
 controller it asks WMI for a device ID containing `IG_` with the same VID/PID.
 While the game examines a controller that SDL handles, the proxy answers that
-query with a matching ID. Only the EXE's import table is patched.
+query with a matching ID.
