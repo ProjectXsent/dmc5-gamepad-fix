@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.20)
+project(dmc5_xinput_sdl3 CXX C)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+set(SDL_STATIC ON CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+
+if(EXISTS "${CMAKE_SOURCE_DIR}/ThirdParty/SDL3/CMakeLists.txt")
+    add_subdirectory(ThirdParty/SDL3 EXCLUDE_FROM_ALL)
+elseif(EXISTS "${CMAKE_SOURCE_DIR}/ThirdParty/SDL/CMakeLists.txt")
+    add_subdirectory(ThirdParty/SDL EXCLUDE_FROM_ALL)
+else()
+    message(FATAL_ERROR "Put the SDL3 source in ThirdParty/SDL3")
+endif()
+
+add_library(xinput1_3 SHARED src/dllmain.cpp src/pad.cpp src/spoof.cpp src/exports.def)
+target_link_libraries(xinput1_3 PRIVATE SDL3::SDL3-static user32 dxguid ole32 oleaut32)
+target_compile_definitions(xinput1_3 PRIVATE UNICODE _UNICODE)
+set_target_properties(xinput1_3 PROPERTIES PREFIX "")
+if(MINGW)
+    target_link_options(xinput1_3 PRIVATE -static)
+endif()
