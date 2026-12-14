@@ -4,12 +4,13 @@
 // VID/PID. That is why non-Xbox pads never reach XInput.
 //
 // Here, only while the game is examining a controller that SDL handles, that WMI
-// query is answered with a matching "IG_" ID. Only the EXE's import table is
-// patched; no game code is modified.
+// query is answered with a matching "IG_" ID. DirectInput8Create and
+// CoCreateInstance are hooked with MinHook; no game code is modified.
 #define DIRECTINPUT_VERSION 0x0800
 #include "common.h"
 #include <dinput.h>
 #include <wbemidl.h>
+#include <MinHook.h>
 #include <cstdio>
 #include <cstring>
 #include <new>
@@ -187,45 +188,37 @@ DI8Create_t oDI8Create;
 HRESULT WINAPI hkDI8Create(HINSTANCE h, DWORD ver, REFIID iid, LPVOID* out, LPUNKNOWN outer)
 {
     const HRESULT hr = oDI8Create(h, ver, iid, out, outer);
-    if (SUCCEEDED(hr) && out && *out && IsEqualGUID(iid, IID_IDirectInput8W))
+    // The hook also sees SDL's own DirectInput calls; those must stay unwrapped,
+    // or SDL would wait on itself while listing controllers.
+    if (!Pad_OnSdlThread() && SUCCEEDED(hr) && out && *out && IsEqualGUID(iid, IID_IDirectInput8W))
         if (auto* p = new (std::nothrow) DInputProxy((IDirectInput8W*)*out))
             *out = static_cast<IDirectInput8W*>(p);
     return hr;
 }
 
-// ---- IAT patching ----
+// ---- Hooking ----
 
-bool PatchIAT(const char* dll, const char* func, void* hook, void** original)
+bool Hook(LPCWSTR dll, const char* func, void* detour, void** original)
 {
-    auto base = (BYTE*)GetModuleHandleW(nullptr);
-    auto nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
-    const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    if (!dir.VirtualAddress) return false;
-
-    for (auto d = (IMAGE_IMPORT_DESCRIPTOR*)(base + dir.VirtualAddress); d->Name; ++d) {
-        if (_stricmp((const char*)(base + d->Name), dll) != 0 || !d->OriginalFirstThunk) continue;
-        auto names = (IMAGE_THUNK_DATA*)(base + d->OriginalFirstThunk);
-        auto iat = (IMAGE_THUNK_DATA*)(base + d->FirstThunk);
-        for (; names->u1.AddressOfData; ++names, ++iat) {
-            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
-            auto by = (IMAGE_IMPORT_BY_NAME*)(base + names->u1.AddressOfData);
-            if (strcmp((const char*)by->Name, func) != 0) continue;
-            DWORD old;
-            if (!VirtualProtect(&iat->u1.Function, sizeof(void*), PAGE_READWRITE, &old)) return false;
-            *original = (void*)iat->u1.Function;
-            iat->u1.Function = (ULONG_PTR)hook;
-            VirtualProtect(&iat->u1.Function, sizeof(void*), old, &old);
-            return true;
-        }
+    MH_STATUS status = MH_CreateHookApi(dll, func, detour, original);
+    if (status == MH_OK) {
+        // MH_CreateHookApi does not return the target, so look it up to enable it.
+        status = MH_EnableHook((LPVOID)GetProcAddress(GetModuleHandleW(dll), func));
     }
-    return false;
+    if (status != MH_OK) Log("Hooking %s failed: %s", func, MH_StatusToString(status));
+    return status == MH_OK;
 }
 
 } // namespace
 
 void Spoof_Install()
 {
-    const bool di = PatchIAT("DINPUT8.dll", "DirectInput8Create", (void*)hkDI8Create, (void**)&oDI8Create);
-    const bool co = PatchIAT("ole32.dll", "CoCreateInstance", (void*)hkCoCreate, (void**)&oCoCreate);
+    const MH_STATUS init = MH_Initialize();
+    if (init != MH_OK && init != MH_ERROR_ALREADY_INITIALIZED) {
+        Log("MH_Initialize failed: %s", MH_StatusToString(init));
+        return;
+    }
+    const bool di = Hook(L"dinput8", "DirectInput8Create", (void*)hkDI8Create, (void**)&oDI8Create);
+    const bool co = Hook(L"ole32", "CoCreateInstance", (void*)hkCoCreate, (void**)&oCoCreate);
     Log("Hooks: DirectInput=%d CoCreateInstance=%d", di, co);
 }

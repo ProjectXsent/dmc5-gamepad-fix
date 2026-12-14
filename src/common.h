@@ -11,6 +11,7 @@ void Pad_Start();                 // waits briefly for SDL, first call only
 bool Pad_GetState(DWORD index, XINPUT_STATE* out);
 bool Pad_SetRumble(DWORD index, WORD low, WORD high);
 void Pad_Enable(bool enable);
+bool Pad_OnSdlThread();
 bool Pad_HasDevice(DWORD vidPid); // MAKELONG(vendor, product) of an SDL-handled pad
 
 void Spoof_Install();

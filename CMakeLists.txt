@@ -40,8 +40,24 @@ else()
     set(SDL3_TARGET SDL3::SDL3-static)
 endif()
 
+set(MINHOOK_ROOT "${CMAKE_SOURCE_DIR}/ThirdParty/MinHook" CACHE PATH "MinHook source tree")
+if(NOT EXISTS "${MINHOOK_ROOT}/include/MinHook.h")
+    message(FATAL_ERROR "MinHook not found at ${MINHOOK_ROOT}")
+endif()
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(MINHOOK_HDE "${MINHOOK_ROOT}/src/hde/hde64.c")
+else()
+    set(MINHOOK_HDE "${MINHOOK_ROOT}/src/hde/hde32.c")
+endif()
+add_library(minhook STATIC
+    "${MINHOOK_ROOT}/src/buffer.c"
+    "${MINHOOK_ROOT}/src/hook.c"
+    "${MINHOOK_ROOT}/src/trampoline.c"
+    "${MINHOOK_HDE}")
+target_include_directories(minhook PUBLIC "${MINHOOK_ROOT}/include")
+
 add_library(xinput1_3 SHARED src/dllmain.cpp src/pad.cpp src/spoof.cpp src/exports.def)
-target_link_libraries(xinput1_3 PRIVATE ${SDL3_TARGET} user32 dxguid ole32 oleaut32)
+target_link_libraries(xinput1_3 PRIVATE ${SDL3_TARGET} minhook user32 dxguid ole32 oleaut32)
 target_compile_definitions(xinput1_3 PRIVATE UNICODE _UNICODE)
 set_target_properties(xinput1_3 PROPERTIES PREFIX "")
 if(MINGW)

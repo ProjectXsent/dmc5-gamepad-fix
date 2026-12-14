@@ -20,6 +20,7 @@ Slot g_slots[XUSER_MAX_COUNT];
 SRWLOCK g_lock = SRWLOCK_INIT;
 std::atomic<bool> g_enabled{true};
 HANDLE g_ready = nullptr;
+std::atomic<DWORD> g_sdlThread{0};
 
 void Open(SDL_JoystickID id)
 {
@@ -97,6 +98,7 @@ XINPUT_GAMEPAD Read(SDL_Gamepad* p)
 
 DWORD WINAPI Worker(LPVOID)
 {
+    g_sdlThread = GetCurrentThreadId();
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
     // SDL's RawInput driver would compete with the game's raw input registrations.
@@ -208,6 +210,11 @@ void Pad_Enable(bool enable)
     AcquireSRWLockExclusive(&g_lock);
     for (auto& s : g_slots) s.rumbleDirty = true;
     ReleaseSRWLockExclusive(&g_lock);
+}
+
+bool Pad_OnSdlThread()
+{
+    return GetCurrentThreadId() == g_sdlThread.load();
 }
 
 bool Pad_HasDevice(DWORD vidPid)

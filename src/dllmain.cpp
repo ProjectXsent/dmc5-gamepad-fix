@@ -31,7 +31,7 @@ static void LoadConfig(HMODULE self)
 
     wchar_t ini[MAX_PATH], logPath[MAX_PATH];
     swprintf(ini, MAX_PATH, L"%lsdmc5_sdl.ini", g_dir);
-    g_log = GetPrivateProfileIntW(L"Main", L"Log", 0, ini) != 0;
+    g_log = GetPrivateProfileIntW(L"Main", L"Log", 1, ini) != 0;
 
     swprintf(logPath, MAX_PATH, L"%lsdmc5_sdl.log", g_dir);
     DeleteFileW(logPath);
@@ -90,9 +90,9 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(inst);
         LoadConfig(inst);
-        // Only memory writes to the exe's import table: safe under loader lock,
-        // and early enough to catch the game's first DirectInput/HID calls.
-        Log("Proxy loaded");
+        // Hook now so the game's first DirectInput call is caught. The SDL thread
+        // does not exist yet, so MinHook has none of ours to suspend.
+        Log("Proxy loaded (build 8)");
         Spoof_Install();
         // The thread only starts running once the loader lock is released.
         Pad_Launch();
